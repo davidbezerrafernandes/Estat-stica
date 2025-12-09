@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resolversor de Prova - Estatística UEG</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f6f8; padding: 20px; color: #333; }
+        .container { max-width: 800px; margin: 0 auto; display: grid; grid-template-columns: 1fr; gap: 20px; }
+        
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
+        .label-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: #555; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        textarea { height: 60px; }
+        
+        button { width: 100%; padding: 12px; background: #3498db; color: white; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #2980b9; }
+        button.secondary { background: #95a5a6; margin-top: 10px; }
+
+        .result { margin-top: 15px; padding: 15px; background: #ecf0f1; border-radius: 6px; font-family: monospace; white-space: pre-line; }
+        .verdict { text-align: center; font-weight: bold; color: white; padding: 10px; margin-top: 10px; border-radius: 6px; }
+        .reject { background: #e74c3c; } /* Vermelho */
+        .accept { background: #27ae60; } /* Verde */
+        
+        .tip { font-size: 0.85em; color: #7f8c8d; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div class="card">
+        <h2>1. Extrair Média de Lista (Para Q4, Q5, Q6, Q7)</h2>
+        <label>Cole os números separados por espaço ou vírgula:</label>
+        <textarea id="rawInput" placeholder="Ex: 18.1 19.0 18.8 18.5"></textarea>
+        <button onclick="calcularMediaRaw()" class="secondary">Calcular Média e Desvio</button>
+        <div id="rawResult" class="result" style="display:none;"></div>
+    </div>
+
+    <div class="card">
+        <h2>2. Teste de Hipótese (Z-Test)</h2>
+
+        <div class="label-group">
+            <label>Tipo de Teste (Leia a pergunta):</label>
+            <select id="tipoTeste">
+                <option value="right">MAIOR QUE (Unilateral Direita) - Ex: "Superior a...", "Aumentou"</option>
+                <option value="left">MENOR QUE (Unilateral Esquerda) - Ex: "Inferior a...", "Diminuiu"</option>
+                <option value="bilateral">DIFERENTE DE (Bilateral) - Ex: "Houve alteração?", "Mudou?"</option>
+            </select>
+        </div>
+
+        <div class="label-group">
+            <label>Nível de Significância (α):</label>
+            <select id="alpha">
+                <option value="0.05" selected>5% (Padrão) - Confiança 95%</option>
+                <option value="0.10">10% - Confiança 90%</option>
+                <option value="0.06">6% (Específico da Q6)</option>
+                <option value="0.01">1% - Confiança 99%</option>
+            </select>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+                <label>Média da Hipótese ($\mu$):</label>
+                <input type="number" id="mu" placeholder="Valor que a questão afirma ser">
+            </div>
+            <div>
+                <label>Média da Amostra ($\bar{x}$):</label>
+                <input type="number" id="xbarra" placeholder="Valor que você mediu">
+            </div>
+            <div>
+                <label>Desvio Padrão ($s$ ou $\sigma$):</label>
+                <input type="number" id="sigma" placeholder="Variação">
+            </div>
+            <div>
+                <label>Tamanho da Amostra ($n$):</label>
+                <input type="number" id="n" placeholder="Qtd elementos">
+            </div>
+        </div>
+        
+        <p class="tip">Nota: Se a questão der Variância ($\sigma^2$), tire a raiz quadrada para achar o Desvio ($\sigma$).</p>
+
+        <button onclick="calcularTeste()">VERIFICAR RESULTADO</button>
+
+        <div id="testResult" class="result" style="display:none;">
+            <div id="calcSteps"></div>
+            <div id="finalVerdict" class="verdict"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function calcularMediaRaw() {
+        let text = document.getElementById('rawInput').value;
+        // Pega numeros separados por espaço, virgula ou quebra de linha
+        let nums = text.replace(/,/g, '.').split(/[\s,]+/).map(Number).filter(n => !isNaN(n) && n !== 0);
+        
+        if (nums.length === 0) return alert("Nenhum número válido encontrado.");
+
+        let n = nums.length;
+        let sum = nums.reduce((a,b) => a+b, 0);
+        let mean = sum / n;
+        
+        // Desvio Padrão Amostral
+        let variance = nums.reduce((a,b) => a + Math.pow(b - mean, 2), 0) / (n - 1);
+        let stdDev = Math.sqrt(variance);
+
+        document.getElementById('rawResult').style.display = 'block';
+        document.getElementById('rawResult').innerHTML = 
+            `<strong>Copie estes dados para a calculadora abaixo:</strong><br>` +
+            `Média da Amostra ($\bar{x}$): <strong>${mean.toFixed(4)}</strong><br>` +
+            `Desvio Padrão ($s$): <strong>${stdDev.toFixed(4)}</strong><br>` +
+            `Tamanho ($n$): <strong>${n}</strong>`;
+    }
+
+    function calcularTeste() {
+        let mu = parseFloat(document.getElementById('mu').value);
+        let xbarra = parseFloat(document.getElementById('xbarra').value);
+        let sigma = parseFloat(document.getElementById('sigma').value);
+        let n = parseFloat(document.getElementById('n').value);
+        let alpha = parseFloat(document.getElementById('alpha').value);
+        let type = document.getElementById('tipoTeste').value;
+
+        if (isNaN(mu) || isNaN(xbarra) || isNaN(sigma) || isNaN(n)) {
+            return alert("Preencha todos os campos!");
+        }
+
+        // Z Crítico baseada na normal
+        // Aproximação simples para Z
+        let zCrit;
+        if (type === 'bilateral') {
+            // Dividir alpha por 2
+            if (alpha === 0.05) zCrit = 1.96;
+            else if (alpha === 0.10) zCrit = 1.645;
+            else if (alpha === 0.06) zCrit = 1.88; // Aprox para 94%
+            else if (alpha === 0.01) zCrit = 2.576;
+            else zCrit = 1.96; 
+        } else {
+            // Unilateral
+            if (alpha === 0.05) zCrit = 1.645;
+            else if (alpha === 0.10) zCrit = 1.28;
+            else if (alpha === 0.06) zCrit = 1.555; 
+            else if (alpha === 0.01) zCrit = 2.33;
+            else zCrit = 1.645;
+        }
+
+        let erroPadrao = sigma / Math.sqrt(n);
+        let zCalc = (xbarra - mu) / erroPadrao;
+        
+        let reject = false;
+        let txt = "";
+
+        if (type === 'right') {
+            reject = zCalc > zCrit;
+            txt = `Teste Unilateral Direita (Maior). Z Crítico = +${zCrit}`;
+        } else if (type === 'left') {
+            reject = zCalc < -zCrit;
+            txt = `Teste Unilateral Esquerda (Menor). Z Crítico = -${zCrit}`;
+        } else {
+            reject = Math.abs(zCalc) > zCrit;
+            txt = `Teste Bilateral (Diferente). Z Crítico = ±${zCrit}`;
+        }
+
+        document.getElementById('testResult').style.display = 'block';
+        document.getElementById('calcSteps').innerHTML = 
+            `1. Erro Padrão ($\sigma/\sqrt{n}$): ${erroPadrao.toFixed(4)}<br>` +
+            `2. Z Calculado: <strong>${zCalc.toFixed(4)}</strong><br>` +
+            `3. Critério: ${txt}`;
+
+        let vDiv = document.getElementById('finalVerdict');
+        if (reject) {
+            vDiv.innerHTML = "REJEITAR A HIPÓTESE NULA (H0)<br>O resultado é estatisticamente significativo.";
+            vDiv.className = "verdict reject";
+        } else {
+            vDiv.innerHTML = "ACEITAR A HIPÓTESE NULA (H0)<br>Não há provas suficientes para dizer que mudou.";
+            vDiv.className = "verdict accept";
+        }
+    }
+</script>
+
+</body>
+</html>
